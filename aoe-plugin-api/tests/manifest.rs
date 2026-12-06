@@ -1201,7 +1201,7 @@ fn agent_profile_requires_api_35() {
 }
 
 #[test]
-fn agent_profile_free_text_options_need_api_38_and_are_bounded() {
+fn agent_profile_free_text_options_need_api_37_and_are_bounded() {
     let with = |options: &str| {
         PROFILE.replace(
             "todos = true\n",
@@ -1209,17 +1209,17 @@ fn agent_profile_free_text_options_need_api_38_and_are_bounded() {
         )
     };
     let ok = with(r#"{ selected = "❯", labels = ["Type something.", "No, and tell me"] }"#);
-    let m = parse(38, &ok);
+    let m = parse(37, &ok);
     let options = m.agent_integrations[0].profile.as_ref().unwrap();
     let options = options.free_text_options.as_ref().unwrap();
     assert_eq!(options.selected, "❯");
     assert_eq!(options.labels, ["Type something.", "No, and tell me"]);
-    let errors = invalid(37, &ok);
+    let errors = invalid(36, &ok);
     assert!(
         errors.iter().any(|e| e.contains(
-            "agent_integrations[0].profile.free_text_options requires api_version >= 38"
+            "agent_integrations[0].profile.free_text_options requires api_version >= 37"
         )),
-        "api_version 37 must refuse free_text_options: {errors:?}"
+        "api_version 36 must refuse free_text_options: {errors:?}"
     );
 
     let long = "x".repeat(129);
@@ -1228,6 +1228,19 @@ fn agent_profile_free_text_options_need_api_38_and_are_bounded() {
         .collect::<Vec<_>>()
         .join(", ");
     let cases = [
+        // A blank label would start every option; a padded one would match none.
+        (
+            r#"{ selected = ">", labels = [" "] }"#.to_string(),
+            "labels",
+        ),
+        (
+            r#"{ selected = ">", labels = [" a"] }"#.to_string(),
+            "labels",
+        ),
+        (
+            r#"{ selected = ">", labels = ["a "] }"#.to_string(),
+            "labels",
+        ),
         (
             r#"{ selected = "", labels = ["a"] }"#.to_string(),
             "selected",
@@ -1259,7 +1272,7 @@ fn agent_profile_free_text_options_need_api_38_and_are_bounded() {
         ),
     ];
     for (options, field) in cases {
-        let errors = invalid(38, &with(&options));
+        let errors = invalid(37, &with(&options));
         let want = format!("agent_integrations[0].profile.free_text_options.{field} must");
         assert!(
             errors.iter().any(|e| e.contains(&want)),
